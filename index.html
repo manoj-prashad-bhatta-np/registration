@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Registration | Class 10 & 12</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="glass-card" id="reg-card">
+    <div class="header">
+        <h1 style="color: #6366f1;">Student Portal</h1>
+        <p>registration for online class</p>
+    </div>
+
+    <div class="warning-box"><font size="6"><font color="red">
+        <p>⚠️ <strong>Warning:</strong> Please provide correct information. You cannot edit it later. If your information is wrong, you may not be eligible to join classes.fill everything correct below 👇</p></font></font>
+    </div>
+
+    <form id="registrationForm">
+        <div class="input-group">
+            <label>Full Name</label>
+            <input type="text" id="userName" placeholder="Enter your full name" required>
+        </div>
+        <div class="input-group">
+            <label>Phone Number</label>
+            <input type="tel" id="userPhone" placeholder="Enter mobile number" required pattern="[0-9]{10,15}">
+        </div>
+        <div class="input-group">
+            <label>Select Your Class</label>
+            <select id="userClass" required>
+                <option value="" disabled selected>Choose your class</option>
+                <option value="Class_10">Class 10</option>
+                <option value="Class_12">Class 12</option>
+            </select>
+        </div>
+        
+        <button type="submit" id="submitBtn" class="btn-primary" disabled>
+            Please wait <span id="timer">5</span>s
+        </button>
+    </form>
+</div>
+
+<div class="glass-card success-screen" id="success-card" style="display:none; text-align: center;">
+    <div style="font-size: 3rem; margin-bottom: 1rem;">✅</div>
+    <h2>Registration Successful!</h2>
+    <p>Your official Roll Number is:</p>
+    <div class="roll-display">
+        <h2 id="finalRoll" style="font-size: 3rem; color: #818cf8; margin: 1rem 0;">---</h2>
+    </div>
+    <div style="background: rgba(239, 68, 68, 0.2); padding: 10px; border-radius: 8px; font-size: 0.85rem; border: 1px solid #ef4444;">
+        <strong>Save this now!</strong> It will not be shown again.
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, doc, runTransaction, collection, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyCn-daa5vuBXt91rq5pkX77VBFaOpgTzyU",
+        authDomain: "project-1-ef1b4.firebaseapp.com",
+        projectId: "project-1-ef1b4",
+        storageBucket: "project-1-ef1b4.firebasestorage.app",
+        messagingSenderId: "1071465062323",
+        appId: "1:1071465062323:web:1a83624b05e6bb485835c6",
+        measurementId: "G-7SMM6VVE6V"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let timeLeft = 55;
+    const btn = document.getElementById('submitBtn');
+    const timerText = document.getElementById('timer');
+
+    const countdown = setInterval(() => {
+        timeLeft--;
+        if (timerText) timerText.innerText = timeLeft;
+        if (timeLeft <= 0) {
+            clearInterval(countdown);
+            btn.disabled = false;
+            btn.innerText = "Register & Get Roll Number";
+            btn.classList.add('ready');
+        }
+    }, 1000);
+
+    document.getElementById('registrationForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        btn.disabled = true;
+        btn.innerText = "Generating Roll Number...";
+
+        const name = document.getElementById('userName').value;
+        const phone = document.getElementById('userPhone').value;
+        const className = document.getElementById('userClass').value;
+
+        try {
+            const counterRef = doc(db, "class_counters", className);
+            
+            const rollNo = await runTransaction(db, async (transaction) => {
+                const counterDoc = await transaction.get(counterRef);
+                let nextRoll = 1001; // Starting roll numbers from 1001
+                if (counterDoc.exists()) {
+                    nextRoll = counterDoc.data().last_roll + 1;
+                }
+                transaction.set(counterRef, { last_roll: nextRoll }, { merge: true });
+                return nextRoll;
+            });
+
+            const studentRef = doc(collection(db, "registered_students"));
+            await setDoc(studentRef, {
+                name, phone, class: className, roll_no: rollNo, registered_at: serverTimestamp()
+            });
+
+            document.getElementById('reg-card').style.display = 'none';
+            document.getElementById('success-card').style.display = 'block';
+            document.getElementById('finalRoll').innerText = `${className.split('_')[1]}-${rollNo}`;
+
+        } catch (err) {
+            console.error(err);
+            alert("Registration Error. Please try again.");
+            btn.disabled = false;
+        }
+    });
+</script>
+</body>
+</html>
